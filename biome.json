@@ -1,0 +1,82 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.4.10/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true,
+		"defaultBranch": "main"
+	},
+	"files": {
+		"ignoreUnknown": false,
+		"includes": ["**/*.ts", "**/*.js"]
+    },
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"recommended": true,
+			"complexity": {
+				"noExcessiveCognitiveComplexity": {
+					"level": "error",
+					"options": {
+						"maxAllowedComplexity": 10
+					}
+				},
+				"noUselessSwitchCase": "error",
+				"noUselessTernary": "error"
+			},
+
+			"suspicious": {
+				"noConsole": "error",
+				"noExplicitAny": "error",
+				"noDoubleEquals": "error",
+				"useAwait": "error",
+				"noImplicitAnyLet": "error",
+				"noImportCycles": "error",
+				"noTsIgnore": "error"
+            },
+
+			"style": {
+				"noDefaultExport": "off",
+				"useConst": "error",
+				"useTemplate": "error",
+				"noParameterAssign": "error",
+				"useNamingConvention": {
+					"level": "error",
+					"options": {
+						"strictCase": false,
+						"conventions": [
+							{ "selector": { "kind": "function" }, "formats": ["camelCase"] },
+							{ "selector": { "kind": "typeLike" }, "formats": ["PascalCase"] },
+							{ "selector": { "kind": "variable" }, "formats": ["camelCase", "CONSTANT_CASE"] }
+						]
+					}
+				}
+			},
+
+			"correctness": {
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error",
+				"useExhaustiveDependencies": "error"
+			}
+        }
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double",
+			"trailingCommas": "all",
+			"semicolons": "asNeeded"
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	}
+}

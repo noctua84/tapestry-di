@@ -1,37 +1,40 @@
-import type {Container} from "./container.js";
-
-export type Constructor<T> = new (...args: any[]) => T
-export type AbstractConstructor<T> = abstract new (...args: any[]) => T
-
-/**
- * Token type definition.
- * A token can be anything that uniquely identifies a dependency
- * supported token types are string, symbol, Constructor and AbstractConstructor.
- */
-export type Token<T = any> =
-    | string                        // 'db.connection', 'config.api.url'
-    | symbol                        // Symbol.for('Logger')
-    | Constructor<T>                // class Database {}
-    | AbstractConstructor<T>        // abstract class Repository {}
-
-export type inferToken<T> = T extends Constructor<infer U> ? U : T
-
-export type FactoryDefinition<T> = (container: Container) => T
-export type ValueDefinition<T> = T
-export type ClassDefinition<T> = Constructor<T>
-export type AsyncFactoryDefinition<T> = (container: Container) => Promise<T>
-
-export type Definition<T> =
-    | FactoryDefinition<T>
-    | ValueDefinition<T>
-    | ClassDefinition<T>
-    | AsyncFactoryDefinition<T>
-    | DefinitionObject<T>
-
-export interface DefinitionObject<T> {
-    factory?: FactoryDefinition<T> | AsyncFactoryDefinition<T>
-    scope?: 'singleton' | 'transient' | 'request'
-    tags?: string[]
-    lazy?: boolean
-    onDestroy?: (instance: T) => void | Promise<void>
+export interface ServiceRegistry {
+	[key: string]: ServiceDefinition<unknown>
 }
+
+export type ServiceDefinition<T> = {
+	factory: (container: IContainer) => T
+	singleton?: boolean
+}
+
+export type ResolvedServiceType<T> =
+	T extends ServiceDefinition<infer R> ? R : T
+
+export class Token<T> {
+	declare readonly _type: T
+	constructor(readonly key: string) {}
+}
+
+export const token = <T>(key: string): Token<T> => new Token<T>(key)
+
+export type Registry = (container: IContainer) => void
+
+export type Factory<T = unknown> = (container: IContainer) => T
+
+export interface IContainer {
+	register<T>(name: Token<T>, factory: Factory<T>, singleton?: boolean): this
+	register<T>(name: string, factory: Factory<T>, singleton?: boolean): this
+
+	set<T>(name: Token<T>, instance: T): this
+	set<T extends keyof ServiceRegistry>(
+		name: T,
+		instance: ResolvedServiceType<ServiceRegistry[T]>,
+	): this
+
+	get<T>(name: Token<T>): T
+	get<T extends keyof ServiceRegistry>(
+		name: T,
+	): ResolvedServiceType<ServiceRegistry[T]>
+}
+
+export type IContainerRegistry = (registries: Registry[]) => IContainer

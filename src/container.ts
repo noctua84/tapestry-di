@@ -1,86 +1,77 @@
-import type {DefinitionObject, Token} from "./types.js";
-import type {TokenRegistry} from "./registry/token.js";
-import {DefinitionNotFoundException} from "./error.js";
-import {CircularDependencyDetector} from "./helper/circularDetection.js";
-import {LazyProxy} from "./helper/lazyLoading.js";
+import type {
+	Factory,
+	IContainer,
+	ResolvedServiceType,
+	ServiceDefinition,
+	ServiceRegistry,
+} from "./types.js"
+import { Token } from "./types.js"
 
-export class Container {
-    private instances = new Map<symbol, any>()
-    private definitions = new Map<symbol, DefinitionObject<any>>()
-    private registry: TokenRegistry
-    private detector: CircularDependencyDetector
-    private parent?: Container
+export class Container implements IContainer {
+	private services = new Map<string, ServiceDefinition<unknown>>()
+	private instances = new Map<string, unknown>()
+	private building = new Set<string>()
 
-    constructor(definitions: Map<symbol, DefinitionObject<any>>, registry: TokenRegistry) {
-        this.definitions = definitions;
-        this.registry = registry;
-        this.detector = new CircularDependencyDetector();
-    }
+	register<T>(name: Token<T>, factory: Factory<T>, singleton?: boolean): this
+	register<T>(name: string, factory: Factory<T>, singleton?: boolean): this
+	register<T>(
+		name: string | Token<T>,
+		factory: Factory<T>,
+		singleton?: boolean,
+	): this {
+		const key = name instanceof Token ? name.key : name
+		this.services.set(key, { factory, singleton: singleton ?? false })
+		this.instances.delete(key)
+		return this
+	}
 
-    get<T>(token: Token<T>): T {
-        const normalizedToken = this.registry.normalize(token);
-        let definition = this.definitions.get(normalizedToken);
+	set<T>(name: Token<T>, instance: T): this
+	set<T extends keyof ServiceRegistry>(
+		name: T,
+		instance: ResolvedServiceType<ServiceRegistry[T]>,
+	): this
+	set(name: string | Token<unknown>, instance: unknown): this {
+		const key = name instanceof Token ? name.key : (name as string)
+		this.instances.set(key, instance)
+		return this
+	}
 
-        // Fallback to parent container if definition not found
-        if (!definition && this.parent) {
-            return this.parent.get(token);
-        }
+	get<T>(name: Token<T>): T
+	get<T extends keyof ServiceRegistry>(
+		name: T,
+	): ResolvedServiceType<ServiceRegistry[T]>
+	get(name: string | Token<unknown>): unknown {
+		const key = name instanceof Token ? name.key : (name as string)
 
-        if (!definition) {
-            throw new DefinitionNotFoundException(`No definition found for ${String(token)}`);
-        }
+		if (this.instances.has(key)) {
+			return this.instances.get(key)
+		}
 
-        // Check if factory exists
-        if (!definition.factory) {
-            throw new DefinitionNotFoundException(`No factory defined for ${String(token)}`);
-        }
+		if (this.building.has(key)) {
+			throw new Error(`Circular dependency detected for service: ${key}`)
+		}
 
-        if (definition.lazy) {
-            return new LazyProxy(() => definition.factory!(this)) as T
-        }
+		const service = this.services.get(key)
+		if (!service) {
+			throw new Error(`Service not found: ${key}`)
+		}
 
-        if (definition.scope === 'singleton' && this.instances.has(normalizedToken)) {
-            return this.instances.get(normalizedToken) as T;
-        }
+		this.building.add(key)
+		try {
+			const instance = service.factory(this)
 
-        // Circular dependency detection
-        this.detector.beginResolve(normalizedToken);
+			if (service.singleton) {
+				this.instances.set(key, instance)
+			}
 
-        try {
-            const instance = definition.factory(this)
-
-            if (definition.scope === 'singleton') {
-                this.instances.set(normalizedToken, instance);
-            }
-
-            return instance as T;
-        } finally {
-            this.detector.endResolve(normalizedToken);
-        }
-    }
-
-    // Type-safe has check
-    has(token: Token): boolean {
-        const normalizedToken = this.registry.normalize(token);
-        return this.definitions.has(normalizedToken);
-    }
-
-    // Get multiple instances by tag
-    getTagged<T = any>(tag: string): T[] {
-        const instances: T[] = [];
-
-        for (const [token, definition] of this.definitions.entries()) {
-            if (definition.tags?.includes(tag)) {
-                instances.push(this.get(token as any));
-            }
-        }
-
-        return instances;
-    }
-
-    createScope(): Container {
-        const child = new Container(this.definitions, this.registry)
-        child.parent = this
-        return child
-    }
+			return instance
+		} catch (error: unknown) {
+			if (error instanceof Error) {
+				throw error
+			}
+			throw new Error(`Error creating service ${key}: ${String(error)}`)
+		} finally {
+			this.building.delete(key)
+		}
+	}
 }

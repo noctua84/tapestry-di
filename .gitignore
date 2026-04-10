@@ -8,6 +8,8 @@ node_modules
 .vitest/
 coverage/
 
+# build output
+dist/
+
 # ai
-CLAUDE.md
-.claude
+.claude/settings.local.json
