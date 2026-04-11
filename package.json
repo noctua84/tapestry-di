@@ -5,13 +5,13 @@
   "keywords": [
     "di"
   ],
-  "homepage": "https://github.com/Mad-Software-Systems/tapestry-di#readme",
+  "homepage": "https://github.com/noctua84/tapestry-di#readme",
   "bugs": {
-    "url": "https://github.com/Mad-Software-Systems/tapestry-di/issues"
+    "url": "https://github.com/noctua84/tapestry-di/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Mad-Software-Systems/tapestry-di.git"
+    "url": "git+https://github.com/noctua84/tapestry-di.git"
   },
   "license": "MIT",
   "author": "Markus Möller",
