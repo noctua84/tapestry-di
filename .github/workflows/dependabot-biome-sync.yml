@@ -1,0 +1,60 @@
+# =============================================================================
+# Dependabot Biome Schema Sync
+# =============================================================================
+# When Dependabot bumps @biomejs/biome in the root package.json, the $schema
+# URL in biome.json must be updated to match. Otherwise the CI lint step fails.
+#
+# This workflow detects that mismatch and commits the fix automatically.
+# =============================================================================
+
+name: Dependabot Biome Sync
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths: ['package.json']
+
+permissions:
+  contents: write
+
+jobs:
+  sync-biome-schema:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+
+      - name: Sync biome.json schema version
+        id: sync
+        run: |
+          BIOME_VERSION=$(jq -r '.devDependencies["@biomejs/biome"]' package.json)
+
+          # Strip semver range prefixes (^, ~)
+          BIOME_VERSION="${BIOME_VERSION#^}"
+          BIOME_VERSION="${BIOME_VERSION#~}"
+
+          CURRENT_SCHEMA=$(jq -r '.["$schema"]' biome.json)
+          EXPECTED_SCHEMA="https://biomejs.dev/schemas/${BIOME_VERSION}/schema.json"
+
+          if [ "$CURRENT_SCHEMA" = "$EXPECTED_SCHEMA" ]; then
+            echo "biome.json schema already matches ${BIOME_VERSION}"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Updating biome.json schema: ${CURRENT_SCHEMA} → ${EXPECTED_SCHEMA}"
+            jq --arg schema "$EXPECTED_SCHEMA" '.["$schema"] = $schema' biome.json > biome.tmp && mv biome.tmp biome.json
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "version=${BIOME_VERSION}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add biome.json
+          git commit -m "chore: sync biome.json schema to ${{ steps.sync.outputs.version }}"
+          git push
