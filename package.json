@@ -37,7 +37,7 @@
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.10",
+    "@biomejs/biome": "2.4.12",
     "@semantic-release/release-notes-generator": "14.1.0",
     "@types/node": "25.5.0",
     "@vitest/coverage-v8": "4.1.2",
